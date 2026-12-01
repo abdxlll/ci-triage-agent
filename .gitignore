@@ -2,6 +2,9 @@
 __pycache__/
 .pytest_cache/
 
+# Local AI assistant context
+CLAUDE.md
+
 # Secrets: never commit these
 .env
 *.pem
