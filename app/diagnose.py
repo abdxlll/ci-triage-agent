@@ -123,7 +123,7 @@ def diagnose(
 def format_comment(diagnosis: dict, job_name: str, job_url: str) -> str:
     """Render a diagnosis as the Markdown body of a PR comment."""
     return (
-        f"### CI Triage: {CATEGORIES[diagnosis['category']]}\n\n"
+        f"### Why CI failed: {CATEGORIES[diagnosis['category']]}\n\n"
         f"**What failed:** {diagnosis['summary']}\n\n"
         f"**Likely root cause:** {diagnosis['root_cause']}\n\n"
         f"**Suggested fix:** {diagnosis['suggested_fix']}\n\n"

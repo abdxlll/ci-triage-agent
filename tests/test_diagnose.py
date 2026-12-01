@@ -129,7 +129,7 @@ def test_diagnose_raises_on_refusal():
 
 def test_format_comment_contains_all_parts():
     body = format_comment(VALID, "test", "https://github.com/octo/demo/actions/runs/1/job/2")
-    assert "Real bug" in body
+    assert body.startswith("### Why CI failed: Real bug")
     assert VALID["root_cause"] in body
     assert VALID["suggested_fix"] in body
     assert "Confidence: high" in body
