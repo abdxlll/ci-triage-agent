@@ -7,6 +7,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
+from app import main
 from app.main import app
 from app.webhooks import is_failed_workflow_run, verify_signature
 
@@ -20,6 +21,7 @@ def sign(body: bytes, secret: str = SECRET) -> str:
 def workflow_run_payload(conclusion="failure", action="completed"):
     return {
         "action": action,
+        "installation": {"id": 99},
         "repository": {"full_name": "octo/demo"},
         "workflow_run": {
             "id": 123,
@@ -32,7 +34,15 @@ def workflow_run_payload(conclusion="failure", action="completed"):
 
 
 @pytest.fixture
-def client(monkeypatch):
+def processed_runs(monkeypatch):
+    """Replace the background job with a recorder so tests never call GitHub."""
+    calls = []
+    monkeypatch.setattr(main, "process_failed_run", lambda *args: calls.append(args))
+    return calls
+
+
+@pytest.fixture
+def client(monkeypatch, processed_runs):
     monkeypatch.setenv("GITHUB_WEBHOOK_SECRET", SECRET)
     return TestClient(app)
 
@@ -108,12 +118,20 @@ def test_webhook_ignores_ping(client):
     assert resp.json() == {"status": "ignored", "event": "ping"}
 
 
-def test_webhook_ignores_successful_run(client):
+def test_webhook_ignores_successful_run(client, processed_runs):
     resp = post_webhook(client, "workflow_run", workflow_run_payload("success"))
     assert resp.json()["status"] == "ignored"
+    assert processed_runs == []
 
 
-def test_webhook_accepts_failed_run(client):
+def test_webhook_accepts_failed_run(client, processed_runs):
     resp = post_webhook(client, "workflow_run", workflow_run_payload("failure"))
     assert resp.status_code == 200
     assert resp.json() == {"status": "accepted", "run_id": 123}
+    # repo, run id, installation id, branch, PR numbers
+    assert processed_runs == [("octo/demo", 123, 99, "fix-sorting", [1])]
+
+
+def test_webhook_bad_signature_does_not_process(client, processed_runs):
+    post_webhook(client, "workflow_run", workflow_run_payload(), signature="sha256=bad")
+    assert processed_runs == []
